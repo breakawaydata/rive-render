@@ -229,7 +229,9 @@ How it behaves:
   file**. Without that instance it would read the main file's view models and
   render empty, so the renderer creates one even when `properties` is omitted.
 - The artboard's first state machine runs inside the host and advances with
-  the main scene, so animated cards animate.
+  the main scene, so animated cards animate. Each nested artboard advances
+  once per frame, at the same rate as the host, so a nested animation plays at
+  the same speed as when its artboard is rendered as the root.
 - Nested triggers fire after the parent view model is bound, like top-level
   ones.
 - Each file has its own asset override table. Two files that use the same

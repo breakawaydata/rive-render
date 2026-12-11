@@ -44,7 +44,12 @@ jobs:
 
   build-and-test:
     name: Build & Test
-    runs-on: ubuntu-latest
+    # Pinned: the file snapshots (GIF/MP4) are byte-compared, so they depend on
+    # the system ffmpeg/libx264 and Mesa llvmpipe. ubuntu-latest moved from
+    # 24.04 to 26.04 (ffmpeg 6.1 -> 8.0, Mesa 25.2 -> 26.2), which changes the
+    # encoded bytes and breaks the DataList renders. Bump on purpose, together
+    # with regenerated snapshots.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
