@@ -830,16 +830,25 @@ QueueRenderResult renderWithQueue(const Config& config, const std::vector<uint8_
             }
 
             if (sm)
+            {
+                // advanceAndApply already advances the artboard, including
+                // its nested artboards (IsRoot | Animate | AdvanceNested |
+                // NewFrame). Advancing the artboard again would step every
+                // nested artboard twice per frame, so nested animations would
+                // play at double speed. The official runtimes advance a state
+                // machine scene this way too.
                 sm->advanceAndApply(frameDt);
-            else if (scene->linearAnim)
-                scene->linearAnim->advanceAndApply(frameDt);
-
-            // Always advance the artboard in addition to any state machine /
-            // linear animation advance. Matches the old direct path, and is
-            // load-bearing for scenes that rely on artboard-level updates
-            // (e.g. teststatemachine.riv's transitions won't settle without
-            // it — frames end up frozen at a mid-transition pose).
-            artboard->advance(frameDt);
+            }
+            else
+            {
+                // A linear animation advances only itself, so the artboard
+                // still needs its own advance. Without any animation this is
+                // the only advance, and it keeps artboard-level updates such
+                // as nested artboards and layout running.
+                if (scene->linearAnim)
+                    scene->linearAnim->advanceAndApply(frameDt);
+                artboard->advance(frameDt);
+            }
 
             return artboard;
         };

@@ -160,6 +160,77 @@ describe("Artboard binding: nested state machine", () => {
   });
 });
 
+// BAE-16370: a host with a state machine advanced its nested artboards twice
+// per frame, once inside the state machine's advance and once in a separate
+// artboard advance, so a nested animation played at twice its speed. The
+// nested artboard here has a red ball that moves at a steady rate, so the
+// distance the ball travels in a second is a direct reading of the nested
+// artboard's speed. The same artboard rendered as the root, with its own state
+// machine, is the reference for normal speed.
+describe("Artboard binding: nested artboard speed", () => {
+  // pngjs ships with jest-image-snapshot, which this suite already depends on.
+  const { PNG } = require("pngjs");
+
+  function ballCentre(png: Buffer): { x: number; y: number } {
+    const img = PNG.sync.read(png);
+    let sx = 0;
+    let sy = 0;
+    let n = 0;
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 0; x < img.width; x++) {
+        const i = (y * img.width + x) * 4;
+        if (img.data[i] > 200 && img.data[i + 1] < 90 && img.data[i + 2] < 90) {
+          sx += x;
+          sy += y;
+          n++;
+        }
+      }
+    }
+    expect(n).toBeGreaterThan(500); // the ball is in frame and found
+    return { x: sx / n, y: sy / n };
+  }
+
+  async function renderRootPng(timestamp: number): Promise<Buffer> {
+    const path = `${TMP}/root-${Date.now()}-${Math.random().toString(36).slice(2)}.png`;
+    const result = await cli.render({
+      rivFile: SM_RIV,
+      stateMachine: "State Machine 1",
+      screenshot: { path, timestamp },
+    });
+    expect(result.success).toBe(true);
+    const png = readFileSync(path);
+    unlinkSync(path);
+    return png;
+  }
+
+  const travelled = (a: Buffer, b: Buffer): number => {
+    const p = ballCentre(a);
+    const q = ballCentre(b);
+    return Math.hypot(q.x - p.x, q.y - p.y);
+  };
+
+  it("moves the nested ball as far in one second as the same artboard does as the root", async () => {
+    const hostConfig: Config = {
+      extraFiles: { anim: { rivFile: SM_RIV } },
+      viewModelData: {
+        properties: {
+          ab: { type: "artboard", file: "anim", artboard: "New Artboard" },
+        },
+      },
+    };
+    const root = travelled(await renderRootPng(0), await renderRootPng(1));
+    const host = travelled(
+      await renderPng(hostConfig, 0),
+      await renderPng(hostConfig, 1)
+    );
+
+    expect(root).toBeGreaterThan(20); // the reference ball really moves
+    // Twice the speed read about 2.06 here.
+    expect(host / root).toBeGreaterThan(0.9);
+    expect(host / root).toBeLessThan(1.1);
+  });
+});
+
 describe("Artboard binding: nested image property", () => {
   const withImage = (properties?: Record<string, never>): Config => ({
     extraFiles: { imgs: { rivFile: IMAGES_RIV } },
